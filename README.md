@@ -129,16 +129,13 @@ add/remove, input validation, and the bundled evaluation hit-rate:
 node --test
 ```
 
-Requires Node 20+ (built-in test runner; zero npm dependencies). CI runs the
-same command on every push and pull request.
+Requires Node 20+ (built-in test runner; zero npm dependencies).
 
 ## Deployment (GitHub Pages)
 
-`.github/workflows/pages.yml` deploys the repository root to GitHub Pages on
-every push to `main` using `actions/upload-pages-artifact` +
-`actions/deploy-pages` (with `pages: write` and `id-token: write`
-permissions and the `github-pages` environment). To enable: repository
-**Settings → Pages → Source: GitHub Actions**. Hosting cost: ₹0.
+GitHub Pages serves the repository root directly: **Settings → Pages →
+Source: Deploy from a branch**, branch `main`, folder `/ (root)`. Every push
+to `main` republishes the site automatically. Hosting cost: ₹0.
 
 ## Privacy
 
