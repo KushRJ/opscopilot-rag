@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpsCopilot RAG — Document Q&amp;A in your browser | Kush Jain</title>
+  <meta name="description" content="Zero-cost static RAG demo: BM25 retrieval over fictional Northwind Logistics SOPs and a rate card, with cited extractive answers, refusal on unsupported questions, and an in-app evaluation panel. Runs 100% in your browser — no LLM, no API keys.">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#chat-heading">Skip to chat</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div>
+        <p class="eyebrow">Portfolio demo · Kush Jain · Data Scientist, production GenAI</p>
+        <h1>OpsCopilot <span class="accent">RAG</span></h1>
+        <p class="lede">
+          Ask questions over the fictional Northwind Logistics SOPs and rate card —
+          or add your own documents. Every answer is extractive and cited to the
+          exact source chunk; unsupported questions get an honest refusal.
+        </p>
+        <p class="badge" role="note">
+          BM25 retrieval — runs 100% in your browser, no LLM, no API keys
+        </p>
+      </div>
+      <nav class="header-links" aria-label="Project links">
+        <a href="https://github.com/KushRJ/opscopilot-rag">GitHub repository</a>
+        <a href="https://kushrj.github.io">Kush's portfolio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <!-- Documents -->
+    <aside class="panel" aria-labelledby="docs-heading">
+      <h2 id="docs-heading">Documents</h2>
+      <p class="muted small" id="index-status" role="status">Indexing bundled SOPs…</p>
+      <ul class="doc-list" id="doc-list"></ul>
+      <p class="empty-state" id="docs-empty" hidden>
+        No documents indexed. Restore the bundled SOPs or add your own below.
+      </p>
+      <button type="button" class="btn btn-ghost" id="restore-docs">Restore bundled SOPs</button>
+
+      <hr>
+
+      <h3>Add your own document</h3>
+      <p class="muted small">
+        .txt, .md or .csv, up to 500&nbsp;KB. Chunked and indexed locally —
+        <strong>nothing is uploaded</strong>; your documents never leave this tab.
+      </p>
+      <form id="file-form">
+        <label for="file-input">Choose file(s)</label>
+        <input type="file" id="file-input" accept=".txt,.md,.csv,text/plain,text/markdown,text/csv" multiple>
+        <button type="submit" class="btn">Add file(s)</button>
+      </form>
+
+      <form id="paste-form">
+        <label for="paste-name">Document name</label>
+        <input type="text" id="paste-name" placeholder="e.g. returns-policy.md" autocomplete="off">
+        <label for="paste-text">Paste document text</label>
+        <textarea id="paste-text" rows="6" placeholder="# Returns policy&#10;- Customers may return unopened items within 30 days…"></textarea>
+        <button type="submit" class="btn">Add pasted document</button>
+      </form>
+      <p class="form-error" id="doc-error" role="alert" hidden></p>
+      <p class="form-ok" id="doc-ok" role="status" hidden></p>
+    </aside>
+
+    <!-- Chat + evaluation -->
+    <div class="main-column">
+      <section class="panel chat-panel" aria-labelledby="chat-heading">
+        <div class="panel-head">
+          <h2 id="chat-heading">Ask the SOPs</h2>
+          <button type="button" class="btn btn-ghost" id="clear-chat">Clear chat</button>
+        </div>
+
+        <div class="suggestions" aria-label="Suggested questions">
+          <p class="muted small" id="suggestions-label">Try one:</p>
+          <div class="chip-row" id="suggestion-chips" role="group" aria-labelledby="suggestions-label"></div>
+        </div>
+
+        <div class="chat-log" id="chat-log" aria-live="polite" aria-label="Conversation"></div>
+
+        <form id="chat-form" class="chat-form">
+          <label for="question-input">Your question</label>
+          <div class="chat-row">
+            <input type="text" id="question-input" maxlength="2000" autocomplete="off"
+                   placeholder="e.g. How much does an address change cost after dispatch?">
+            <button type="submit" class="btn btn-primary">Ask</button>
+          </div>
+          <p class="form-error" id="chat-error" role="alert" hidden></p>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="eval-heading">
+        <div class="panel-head">
+          <h2 id="eval-heading">Evaluation panel</h2>
+          <button type="button" class="btn" id="run-eval">Run evaluation</button>
+        </div>
+        <p class="muted small">
+          Runs the bundled test questions (pricing, refund matrix, SOP facts and
+          two questions that <em>should</em> be refused) against the current index
+          and reports the retrieval hit-rate. Removing documents will lower it —
+          that's the point.
+        </p>
+        <p class="eval-summary" id="eval-summary" role="status">
+          Not run yet in this session.
+        </p>
+        <div class="table-scroll">
+          <table class="eval-table" id="eval-table" hidden>
+            <caption class="visually-hidden">Evaluation results per test question</caption>
+            <thead>
+              <tr><th scope="col">Result</th><th scope="col">Question</th><th scope="col">Method</th><th scope="col">Confidence</th></tr>
+            </thead>
+            <tbody id="eval-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="how-heading">
+        <h2 id="how-heading">How it works — honestly</h2>
+        <ul class="how-list">
+          <li><strong>Chunking:</strong> SOPs are split at headings and bullet statements; CSVs become one chunk per row.</li>
+          <li><strong>Retrieval:</strong> BM25 keyword ranking (with a phrase bonus) over an in-memory index — no embeddings, no vector database, no LLM.</li>
+          <li><strong>Grounded answers:</strong> replies quote the retrieved chunks and cite document + section + chunk. Prices come from an exact rate-card table lookup, never from retrieval guessing.</li>
+          <li><strong>Refusal:</strong> if the top retrieval score or query-term coverage is below threshold, the app says “not covered” instead of inventing an answer.</li>
+          <li><strong>Privacy:</strong> everything runs client-side. Added documents and questions never leave your browser; there are no accounts, trackers or network calls.</li>
+        </ul>
+        <p class="muted small">
+          In production this pattern upgrades to embeddings + Azure AI Search /
+          LangChain with a hosted LLM generating over the same retrieved,
+          cited chunks — see the README in the
+          <a href="https://github.com/KushRJ/opscopilot-rag">repository</a>.
+          All Northwind Logistics data here is fictional.
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>
+        Built by Kush Jain — production GenAI: RAG SOP Q&amp;A (400% faster retrieval),
+        LLM ticket triage, e-commerce chatbot.
+        <a href="https://github.com/KushRJ/opscopilot-rag">Source on GitHub</a> ·
+        <a href="https://kushrj.github.io">Portfolio</a> · MIT licensed.
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
